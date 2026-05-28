@@ -1,0 +1,39 @@
+Architectures: amd64 arm64
+Codename: resolute
+Components: main
+Date: Mon, 14 Dec 2026 23:57:44 +0000
+Label: FrancisRussell/ppa
+Origin: FrancisRussell
+Suite: resolute
+MD5Sum:
+ 4fec43ab8eacb4d99207ecfd20e94f02              166 Release
+ 9ae5b39f36a64a820b7a39dd4b1c2b62            28336 main/binary-amd64/Packages
+ bbdaf7af3c5d7ae1837ea91f5c1cf972             6427 main/binary-amd64/Packages.gz
+ a1cf594b656f7b8fa4cf03b9536cabb9            18090 main/binary-arm64/Packages
+ cf366247f975fc97f27ab2c6ac180248             3687 main/binary-arm64/Packages.gz
+ 84a6cfe70e7c62fc42d9270152bbcff8             8554 main/source/Sources
+ a8751a3674a53cbcf146b9d340244976             2538 main/source/Sources.gz
+SHA1:
+ 3091f031b2d108048af1d1bc3611529494e00799              166 Release
+ 882bd1832d56f86def362a820b1bbc79ae42f1f0            28336 main/binary-amd64/Packages
+ 9cbd7f3e44ce9bb912bde961e8839efd14e4cd3d             6427 main/binary-amd64/Packages.gz
+ be2476fc52d0d1f0a3f46fbfdbba6f64ab4dc6a1            18090 main/binary-arm64/Packages
+ 5333e2c6c1e7ac48f0b3998703c74f3772ea2608             3687 main/binary-arm64/Packages.gz
+ b5e3f3619701003635a14cce3c04cc3cb11775c5             8554 main/source/Sources
+ 92e3fd8625a49e5e4b588badcb2c1c5010b4e235             2538 main/source/Sources.gz
+SHA256:
+ 4db385ba6df930cf1cccc4bab536fa7201b75caa09c7a506933be5a499717c69              166 Release
+ 42b70c0df5e5e6063bbbc00a9b99c9235ced03d5ffc69a79d3ee5c1d3b57f6dd            28336 main/binary-amd64/Packages
+ 7bf528360855263ca514153f515b02c6841046d41f442491f314c3f85ed0ccb3             6427 main/binary-amd64/Packages.gz
+ 731b117fb5e41ca12a822687c4ab0a0316c44913a31b4b9c35b540577895d50c            18090 main/binary-arm64/Packages
+ 80825521ec3b21e92fb19b4c3bb86ce43edd642c6fe96ddfe31c8a4aad2d6ce0             3687 main/binary-arm64/Packages.gz
+ 25a3c189e54a6fb36efe49100ef63ba3720d7d4a6dc73724696fef2510e90117             8554 main/source/Sources
+ 371d26f5ad90ff20c042416697628d831f78859d10ef979d31215fb4541eb3d3             2538 main/source/Sources.gz
+SHA512:
+ 7a069a0794780bd563bacb3479d397e101d1f1b992cfe86b3ed5c945fd860350d30ca81e2889891ba0e741727c052cc9abf6672d5cdb0f814bf1c9faae19179f              166 Release
+ 9204ff32325b0dba4062899e43e23fc71e88b103900f6d171186c5b0745b4b4d627bba042c499e497dfcc67ad54c689cd7d7e4431d960962111bcbe13f9abfd6            28336 main/binary-amd64/Packages
+ fea55d15e04b503618650de81683a26cb0f8ad8930f7df4aba93a785b74cd723b09beaf1570f162282421896e8cd2fcf2391ec9c9656866b8951e6c476ab148b             6427 main/binary-amd64/Packages.gz
+ c92de414cc09f6e07f67a004e466a2c2c37333aac5e34a63cc09fd4069e6c9758c55ccb712102c59a0628c3b14eb2cdc93203bc50fd48ea424c7500d058c774a            18090 main/binary-arm64/Packages
+ 1361c064a26c51b58f43c8af566623c893a167b7165f192385959e143c9500a17e4d575e05509d5ae9ada2dde6d3663eb54da84036e8817cd6b620fde1b44a7c             3687 main/binary-arm64/Packages.gz
+ 3c92324f7a70842ec181d8fb671d230349064ee985bb80dbdc533b67e8933076fd55bfcd72d1d6d5b874dbeab74a1566328c79d22f2c78455ae104924f4248f4             8554 main/source/Sources
+ 2b177ac043ccfff0be012efd8caf054080abffbd27140dfda5376e61139ff33c0620c24a90d44d5a215da6c973a8506902a795a37d0b934188e776ac32c3846f             2538 main/source/Sources.gz

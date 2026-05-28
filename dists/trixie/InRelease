@@ -1,0 +1,58 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64 arm64
+Codename: trixie
+Components: main
+Date: Mon, 14 Dec 2026 23:57:52 +0000
+Label: FrancisRussell/ppa
+Origin: FrancisRussell
+Suite: trixie
+MD5Sum:
+ 3131742dd08beda4ea92a00752b3df76              162 Release
+ 7d640f4f27cc09b467743dd79a45809e            46144 main/binary-amd64/Packages
+ 83ce2f274003ce97c6021032bde8c57b             9770 main/binary-amd64/Packages.gz
+ 553c15716d98da2f77e8272ee656aa9f            46134 main/binary-arm64/Packages
+ 105167f569a9382b5bb3e9f18f64fa17             9749 main/binary-arm64/Packages.gz
+ f90a8397e3137d6f0ed69a3838ecb0e6             8544 main/source/Sources
+ b52e74985945e4a7baefe3cd3a2876ce             2555 main/source/Sources.gz
+SHA1:
+ 01090f6aeaca46521135376f06f904126c05aaa6              162 Release
+ b28a87b90f8df0aefe9949a44766eebbde379e3c            46144 main/binary-amd64/Packages
+ a3b8321ecfe073a354e46e18411c3cf10b350bfc             9770 main/binary-amd64/Packages.gz
+ d40f84bbc719eabb3c97bf75986a44dd6e8094c3            46134 main/binary-arm64/Packages
+ 9179c475b5b1b22a0afc44e7efb31ff5886a26d7             9749 main/binary-arm64/Packages.gz
+ 8aa4214b027861f6f60cb74daaf652e226101821             8544 main/source/Sources
+ f3c77accd0f58e4932deccb7aca79f64ab5c5e8f             2555 main/source/Sources.gz
+SHA256:
+ 5585132b1360387703f9e48595c608ce0d391253a6acd59c125e0ca02c162e43              162 Release
+ edcc7b4771cfbcbcb4c4b27ade5b282773e8f2292e11bae7749e9f40503c4358            46144 main/binary-amd64/Packages
+ 48419e8a18e562b9328d52d890c8ec226e7d105d56e7741156c8a642483e77e4             9770 main/binary-amd64/Packages.gz
+ 46af6277251c6c1e3e00a50f854e8c302e3260cf7949dccafa9fde46be2bd5e8            46134 main/binary-arm64/Packages
+ 282c14406a55b5af6d317a97d92d91d88d59500452595dab169bc28ecd9ac192             9749 main/binary-arm64/Packages.gz
+ 3f4075e70df57a7a1f7f89897c0ee9361e05fd5a56461949105c2dfdcb3d7105             8544 main/source/Sources
+ e6e5c55e1bcd2e8c658f80e6facd60422bc27ff68677871f3de2591046d62c69             2555 main/source/Sources.gz
+SHA512:
+ 26e6c068eb188635b453c5c3db3c6901061b932ddf897376b82b16deeddfbf1e32d9fbbd8a7bb8c90d29717ab498b7c8e707150aa62d35a15a52b84c964df150              162 Release
+ e4c4a8c3896da3b241bc19b8ebd994448be2153c495d6bca044786aff6766e9eebac7b8ec61ca47bcbdee332b750a5984a6c8e171670e65b0d40e1845b1c2ce2            46144 main/binary-amd64/Packages
+ 6180d68270cb76f5ca8b8f95ef5331f1f3e16518cdeeae36161fe5a92d948ab5f7c81d39420685287895bbbe241737879cea1099f226e2032b08cce7b09a383a             9770 main/binary-amd64/Packages.gz
+ 5ebcb8ce5dda9712b4ec6747d3c8476b68a78dfacdb9e65e21c0f5b7f0a337b05ef56780d6205cd46f2af4036b6275599e8d674026f30d2f53537463d26c0b02            46134 main/binary-arm64/Packages
+ 3ec6cdb6acf35bf3893d765f5532435f867e80eb1b8b49b549a86b1929f69d85988e9af5a18b5e1d48ce0a5690e518a9dd7ee28a2d03d9634095eced867fdd0d             9749 main/binary-arm64/Packages.gz
+ a1a597ff613c3b46f5a53d5ced4bc1f743155738d50775663e8135367eeba56b1e75422748f82af74e9449e2cf4a0b644fc411af44e6a417c49f85a8e2c6d1f9             8544 main/source/Sources
+ b7c4b94f6ee7229a7e8031f560985de339a8c1c65574d2ca8f7b7be2fdfd51fd6f90ee89aa0e06db831492a9165ff8cc7705332f23137d7aa30b09d625ee763a             2555 main/source/Sources.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEE5k9JAtBBNpskkwa/sEYQAsm7sBoFAmsggoAACgkQsEYQAsm7
+sBo8Fg/8CHe0dF7DRXSIjO4X805DwHiJp8rlA5wv4b0B/p/lJQl3951qPdOobC4n
+ffHmIx1mVAd2nL/me8Hxeb9QyUMgZ+wNq+FqbCZEGe9hu993g5BBj9R/fRIu+B2F
+62cq+62ugdtfXlwKK8/NWA1QQVGE2mD+tE8R65ApyKBiQL/QUfMuCJUpDvv4ak/g
+mIELDRfV3P5mNXB272J6JBs5W/DfYzWU698mz1xYQIFBmqKDbp1NyhQkjZvSSuVJ
+nb5LGylm3jt4OIcq8tONGgtBLLOxXh15CbhlEP/ER0638Ban3/wdaZa5Jqcs5EZ9
+79uMajo7cesMcad4TzNnf7Ru6YlfDWZEJVYdX69i/N0kqtK2OCPw/gyA61MhkCmK
+u8zFQjW9kCh7I8IkHAH+f67IskyJk3fqChhDMgAzIPesgDxaNLIuryXjDduxE6pm
+SWLB9xJuFsSgWyBSLs8X01jWHflWMI6X4mTRfJHRMZ59HZuuIe7WQIrbTuUAYhAG
+lUUl8LR24f6b3Uuth5yQ8Pp03SBCvbLAgOIMv722vUQFZshbNd8GcEXGZJsO/hFi
+FfuC9gDIOeufIRsqDB+n+/sH0D6Q1uwjVM/8KrqupCi0r2UdsyF+Nv+BAlatpbpW
+x02TedeWzD76OAzoIndGKjFzED1lZ0gR3qAj87PLI3/QQw0wwCM=
+=UhYv
+-----END PGP SIGNATURE-----
