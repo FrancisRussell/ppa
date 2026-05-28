@@ -1,0 +1,58 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64 arm64
+Codename: noble
+Components: main
+Date: Thu, 03 Dec 2026 12:30:28 +0000
+Label: FrancisRussell/ppa
+Origin: FrancisRussell
+Suite: noble
+MD5Sum:
+ 6fca844aef9842a2affdd250183c2740              160 Release
+ e307907d2fd78197b16dbddbd15389d8            25588 main/binary-amd64/Packages
+ ec9a3ba7d77610236e7393e6c32749f4             5642 main/binary-amd64/Packages.gz
+ dbe28c3f2d11e2f07879a667123543a4             9020 main/binary-arm64/Packages
+ 65014ef35abe6688bdd6dc61af382203             1918 main/binary-arm64/Packages.gz
+ b6779c0911ec8f7ec8c388209bb784cc             4045 main/source/Sources
+ 449dab21e2f7dfef52cf0917dcea762a             1501 main/source/Sources.gz
+SHA1:
+ 97cd8f2e83dec43ab1695c55bbb5fdd99ab8aefc              160 Release
+ 13c48dab898ce03b4503a487488bb72da10c95e9            25588 main/binary-amd64/Packages
+ 66a9ee68d684ed0ec2e02e00fd3570fc2780068d             5642 main/binary-amd64/Packages.gz
+ 7d4945d58b781e70af4bc264b60a3f5c93f33297             9020 main/binary-arm64/Packages
+ 6ad399271852b4b98abb4e6abe86c476732a280c             1918 main/binary-arm64/Packages.gz
+ 789e3123a97605452263e13128c64438982d440e             4045 main/source/Sources
+ aefc6ae481dfcb3fbbf95ab04dcbdab12526ec99             1501 main/source/Sources.gz
+SHA256:
+ c451af1150f85c14525d5ef3011965718c2564b1fefda8a079c903ca78cf1078              160 Release
+ 107c808575738b3ff35d868a63a4ca49b46941b800aff5ae46c876f22002a014            25588 main/binary-amd64/Packages
+ 5677b65a7dbcf363f2189412d20997cd16a11de80538e68a798c621d0d6f3501             5642 main/binary-amd64/Packages.gz
+ 53c7ad3cc8568425e71829d0e581c923c83b4f272182d0c91ac4a068cd967616             9020 main/binary-arm64/Packages
+ 528de4160daa39484807781f4f92567f80c50bab061712cd6979b50b0e1dc2b9             1918 main/binary-arm64/Packages.gz
+ 3e89fd106bb2e24625a3d5473042a416607258a0550272c3254b3c82ac85c8ac             4045 main/source/Sources
+ baee539728af9f462e357ab5bcb4a08e6f4192d2c964633100692fb15c146087             1501 main/source/Sources.gz
+SHA512:
+ 7780f05d8841dd3daa9cfb65cefcb3b7097bf12205603d8707f149218ba12dcbb61ad00c4225a56ee6e6bd9be3b3f843d8b55fe4808abb554bba10baa11ea52d              160 Release
+ bcad1c0adcadcc55b0bdf1dc886f317829b6f41a7647893ccc1dd871b0c688f7314d2d79a6118a22a7e4aefd49853df8a2db9b204c6edea6784c80edcc17c853            25588 main/binary-amd64/Packages
+ 3673d83b1ee5860e507514ccb6da23f206b8e19fd890fd789b8accf160bb1b140fa3eb4ac3091dd52be5ae9a3fcdd475226d0102fe973b09c65c8ea2814f06df             5642 main/binary-amd64/Packages.gz
+ 62c0f8902a3d8a8c9ebb3c5cf09014733f4ac3e719d30dc9d1373f61dc7e761df0713160be293f4c833ac6290e10f8421e743249ddbf94374f525a0b12c3ffe7             9020 main/binary-arm64/Packages
+ daec144cf74573c0b72ec82614b49ddab069e0089e5eead109260976c34082be7a3a2a110e6cc22c9159244b555e4c059f2d1ed63f72e3fc2807f491dcf86ea9             1918 main/binary-arm64/Packages.gz
+ 3f4d9a993cf071276b0b8e13745b134fecad40d471c5aea6627c071f04b855a68fd1f6c85f5117961940681baddf295cca00c6989485b47b337095c9331fada9             4045 main/source/Sources
+ c06e09c558d531a577b39ed964019e8f401754b327a745d74789821de5d2c01089111226aad39ac9a1df68516035fe7ba3d3077818cd5c67640fdd57e8c0a257             1501 main/source/Sources.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEE5k9JAtBBNpskkwa/sEYQAsm7sBoFAmsRYOQACgkQsEYQAsm7
+sBrg7Q//QM9OUg6T6knwbo4qOgl1njTALgiuxYuc/xO7wTd4R1nUyWAJsaVB4Jbp
+a18ZPYQHLBmgAADJwL5pwC8YzOuQFiJugKRAlJ5v5t36KfgCjSD4Ez+Ksm7r6Nhi
+RHCpOEAjBLEGQ+yvT04fxVY8oNoyIaz1eS15hXrk59AapKzzCPZitdwL+DvCxfyJ
+ndCvK6q6qAO/W/OT1e86XbFl4bVllCUi0aa7pKM8sF8tdgPoOqt8DC6ie4WhKV56
+I8yWmnKKDxXmJU9nMC6/yscRzmPqrTuvid45t6O6JlEOmUTf/u/RjsMkA055NTuf
+waFYlb9o1RK3U3N1+BIuEDL0aR45YEhkrIlhcaA0luJLA5jXQsK3J1ElatnXvxO6
+dbPOmeq6FgQwgDIb/QNSaUzbgLXk0i2QVj/hzydkyaxbqEfjzu1h2L95VOiW3k2C
+DmmJVWcLrugg56rUEjTK2aqfDrKVjgPwXk7lxNOuBVteQa6BGPd7164RrWIhMich
+CY3gQCJ5Rl6HswsuCxVTmMER71sFzg4/42+lzg8Qiz/KWic+JtOz9o+f51vaZZKR
+L6X7rVLNg0wC6OLlutYyYzdiuhwXVDOpQf5pXYy7gnYa1+p6bIBXhQvNG1cgdgKK
+Etb8s/HzWF7XqJMtiQGUa9hLqYpglQRR6EMCRCL9B+NdRJWvmi0=
+=pAJ8
+-----END PGP SIGNATURE-----

@@ -1,0 +1,58 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64 arm64
+Codename: resolute
+Components: main
+Date: Thu, 03 Dec 2026 12:30:29 +0000
+Label: FrancisRussell/ppa
+Origin: FrancisRussell
+Suite: resolute
+MD5Sum:
+ 2f85c50d892e14943a71a51b776e0d52              166 Release
+ c4792684f59df7aae985b7b31bddcbcd            26184 main/binary-amd64/Packages
+ dce6a33fa89eb86e4a0eeffdfdcdc106             6035 main/binary-amd64/Packages.gz
+ df21fd40e3a10cfc778a8a3d2a60453e            17450 main/binary-arm64/Packages
+ 6b5df5dea87709e9340d1cebc8b583e1             3570 main/binary-arm64/Packages.gz
+ 84a6cfe70e7c62fc42d9270152bbcff8             8554 main/source/Sources
+ 62822e279198e932bf969253fd9848d9             2538 main/source/Sources.gz
+SHA1:
+ 88d3775001cbb796ac15d6b4a78964cce67afc8a              166 Release
+ b0d7bf07929b406a7cb4f3809d19dc7850c21f46            26184 main/binary-amd64/Packages
+ d291a8d0cc9eba9804ea6967ab9b97ab62b1fee4             6035 main/binary-amd64/Packages.gz
+ 5544b5746ff1151bbc144c1ebc39061355048f80            17450 main/binary-arm64/Packages
+ 60410094694352c8502e10753eeb77009ea76a81             3570 main/binary-arm64/Packages.gz
+ b5e3f3619701003635a14cce3c04cc3cb11775c5             8554 main/source/Sources
+ 1937d3090d5d93adc8084b3077a3a7f8503b83a5             2538 main/source/Sources.gz
+SHA256:
+ 03fcdadd38176842a30bfbf8e9c61909c1d2f80f506243f9254f45d7c9f91107              166 Release
+ e02e667994e2355986c2dbad594baef28e8228191a62b35918f1c31e6e2107b0            26184 main/binary-amd64/Packages
+ 008768cba297f84fae8c2efaa9cdacbef0359b538be7956b321632d9bfd3aac1             6035 main/binary-amd64/Packages.gz
+ 4b8726744c443c268ec444261a6fce9a73f9fa646d408ed44930c6b37bfb2fb0            17450 main/binary-arm64/Packages
+ 74d3a6d3ea52a25460ba44d0bdaf675301b897856f4e528c25501f60986e7028             3570 main/binary-arm64/Packages.gz
+ 25a3c189e54a6fb36efe49100ef63ba3720d7d4a6dc73724696fef2510e90117             8554 main/source/Sources
+ 7ac0089efc9dcb95cf25a0373e25731bff9897737c9dbcaafc63ee9889755b44             2538 main/source/Sources.gz
+SHA512:
+ a72f6dcb1bdbb5c6b3606ade1cdfa7c31d61a24600a38a1b155ae676d7eaf5d757dc50d376e91e27222990aa45e65ac5c83971f838cd89ed29611c185bb90a76              166 Release
+ 5add762983fa198bad46941e8a4da830ec99b85cd2e41a0df4b704b6dcb27ddb9f27f3ce4c1ef51f7086f4465c730244db226bc6a37529a770d4d3624fd6d5ae            26184 main/binary-amd64/Packages
+ 9ff266d40ba590be10dfbfc5e85fd4907b07615406d1e937e7d0884d37caf753b0818774d35605555cd8d6e1e92687a851ee74641ffcb24186c9885f90a9cf88             6035 main/binary-amd64/Packages.gz
+ 71ab1b689247bfca24354686205baeb780b3a6ff6e79f0f5aa03019866ab6f5ae837a813a9f2ce9fd3e1a7d26d6e5d854489c63e3d09e989b23992a1a0dfab62            17450 main/binary-arm64/Packages
+ 2fd2742eca62b8a22af2488ece21d30ed24c44c91201e61eb6c160ea7b45215ea50e15e9c52ab2bef6467746c33b0261c514a5914d851b78a36feb9bfb66433d             3570 main/binary-arm64/Packages.gz
+ 3c92324f7a70842ec181d8fb671d230349064ee985bb80dbdc533b67e8933076fd55bfcd72d1d6d5b874dbeab74a1566328c79d22f2c78455ae104924f4248f4             8554 main/source/Sources
+ a9222855ea27ffaec7c6523e840a03f90584ab6e0b26d65c5de92c63280174c011a4f7203dff56211201e01dfc39cc9fe3b97104144b59e9259858394d8f7abf             2538 main/source/Sources.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEE5k9JAtBBNpskkwa/sEYQAsm7sBoFAmsRYOUACgkQsEYQAsm7
+sBqa5hAAnoXFZijHceURSN0p65EjRFyebtj/obU2XSGu6cQrGafEccsZpNVK5w5A
+uopnzi2/Ie3TV3xJMFZMTKvvoeKAOT4jvndLMK7JNWRjY4Zqk3GeyDv9+eIX5S+f
+YPGIeTUtMzMrkTEqAu9XtN+9yRnQ7Om0iEOI9EltHJBRin6lKJ60Frg053+YQ244
+MGk4At+rtM7qaXfGMYwCzMuAwCV6segIWoyAC+3Y3PhpTUfkcKtTqCCat+G7OkNo
+QHdC0L8dpV+68QvrFh/Bz3huRLS4YQiYbKF864RAV0LL2oPfRhu6lDSssetqnUDs
+vKDv1eRO3cPZ9R18apI0FOd4Q8Wv0bz+kBF/ZB8gbODtLnDn7jV5DvApKb/xCa4Z
+Yfbbd0fm8UxHPpWbi8JZ5JDxJJjMZ2uSyuaxMgoxerq9EF1sL1EDt97lrNIPS6Sg
+zM1IHaQ7r+9lDnfIGURDRjT/sie0nbEbHnLC7R3AH/qMq0lqjcuVS0E8hVea/IKr
+kf9fwUtZ571Bz5/JGzImfInBXDeW7+jFO6jsmxz3n52HTCi3o4lDw3AnwVxJxAkj
+MgtI0B85XtzgS0aPeZOTauXQ29pru6VXUQy9Z46YWxMohW9E0sMljGRFzuOAPycO
+NCloxF7hCY+zFSKoq6TNIqjoQ7B+F0UaflKFjKHvCRN2ZFiUMQc=
+=rE2b
+-----END PGP SIGNATURE-----
