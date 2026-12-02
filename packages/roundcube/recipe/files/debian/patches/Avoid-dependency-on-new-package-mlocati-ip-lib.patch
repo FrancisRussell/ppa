@@ -5,51 +5,71 @@ Subject: Avoid dependency on new package mlocati/ip-lib
 mlocati/ip-lib is not present in Debian. The dependency was introduced
 upstream in order to fix CVE-2026-35540.
 
-Rebased for 1.7.4: upstream has since refactored is_local_url() to
-delegate range checks to a shared is_ip_in_range() helper (also used for
-proxy_whitelist checks against $_SERVER['REMOTE_ADDR']), so the
-IPLib\Factory calls are removed from that helper instead of inlined in
-is_local_url(). is_ip_in_range() now does its own CIDR matching against
-inet_pton()'s binary representation. The obfuscated-IP-literal parsing
-(inet_pton2(), for hosts like "0x7f.1" that inet_pton() rejects but
-browsers still resolve) is unchanged from upstream's fix.
+The IPLib calls are replaced as follows:
 
-Restores (rebased onto tests/Framework/UtilsTest.php's current
-PSR-4/attribute-based structure) the CVE-regression cases Debian's
-original patch added to the test suite, plus one fix found while
-restoring them: upstream's own $nets list in is_local_url() only
-special-cases IPv4-*mapped* IPv6 addresses (::ffff:a.b.c.d,
-'::ffff:0:0/96' below), not the older IPv4-*compatible* form
-(::a.b.c.d, deprecated by RFC4291 2.5.5.1 but still resolved by
-inet_pton(3) and so by PHP/curl) that Debian's original, inlined
-version of this check also covered. Without it, a URL like
-"https://[::127.0.0.1]" is not recognised as local - the same class of
-obfuscated-IP-literal SSRF-filter bypass this CVE fix otherwise closes.
-Added a parallel '::0.0.0.0/96' entry to close it back up.
+- Parsing: inet_pton2() accepts the obfuscated IPv4 literals (e.g.
+  "0x7f.1") that inet_pton() rejects but browsers still resolve.
+- Range checks: is_ip_in_range() does CIDR matching against inet_pton()'s
+  binary representation. Like IPLib, it ignores entries with a malformed
+  or out-of-range prefix, so a proxy_whitelist typo matches nothing
+  rather than every address.
+- Embedded IPv4: extract_embedded_ipv4() replaces IPv6::toIPv4(). Unlike
+  upstream, is_local_url() checks the original address as well as the
+  extracted one rather than replacing it, because the IPv4-compatible
+  form below also matches ::1, which must stay local.
+- xip_ip()'s 32-hex-digit IPv6 branch formats the address as a string.
+  Upstream's IPv6::fromWords() call there always returns null (it is
+  passed 16 byte strings rather than 8 integer words), so upstream never
+  resolves such hosts; this patch does.
+
+is_local_url() additionally treats IPv4-compatible addresses (::a.b.c.d,
+deprecated by RFC4291 2.5.5.1 but still resolved by inet_pton(3) and so
+by PHP/curl) like IPv4-mapped ones, as Debian's original version of this
+check did. Upstream only handles the mapped form, so a URL like
+"https://[::127.0.0.1]" is not recognised as local there. The embedded
+address is range-checked rather than the whole ::/96 prefix, since that
+prefix can carry a public address (e.g. [::8.8.8.8]).
+
+The test hunk restores the CVE-regression cases from Debian's original
+patch and adds cases for the behaviour above.
 
 Bug-Debian: https://bugs.debian.org/1131182
 Forwarded: not-needed
 ---
- composer.json                         |   1 -
- program/lib/Roundcube/rcube_utils.php | 167 +++++++++++++++++++++++++++++---
- tests/Framework/UtilsTest.php         |  85 ++++++++++++++++
- 3 files changed, 239 insertions(+), 14 deletions(-)
+ composer.json                         |    1 
+ program/lib/Roundcube/rcube_utils.php |  278 +++++++++++++++++++++++++++-------
+ tests/Framework/UtilsTest.php         |  112 +++++++++++++
+ 3 files changed, 340 insertions(+), 51 deletions(-)
 
+Index: rc-build/composer.json
+===================================================================
+--- rc-build.orig/composer.json
++++ rc-build/composer.json
+@@ -9,7 +9,6 @@
+         "guzzlehttp/promises": "^2.0",
+         "league/commonmark": "^2.7",
+         "masterminds/html5": "~2.9.0",
+-        "mlocati/ip-lib": "^1.22.0",
+         "pear/auth_sasl": "~1.2.0",
+         "pear/crypt_gpg": "~1.7.0",
+         "pear/mail_mime": "^1.10.11",
 Index: rc-build/program/lib/Roundcube/rcube_utils.php
 ===================================================================
 --- rc-build.orig/program/lib/Roundcube/rcube_utils.php
 +++ rc-build/program/lib/Roundcube/rcube_utils.php
-@@ -1,7 +1,4 @@
+@@ -1,9 +1,5 @@
  <?php
--
+ 
+-use IPLib\Address\AddressInterface;
 -use IPLib\Factory;
 -use IPLib\ParseStringFlag;
-
+-
  /*
   +-----------------------------------------------------------------------+
-@@ -418,6 +415,116 @@
+  | This file is part of the Roundcube Webmail client                     |
+@@ -419,6 +415,218 @@ class rcube_utils
      }
-
+ 
      /**
 +     * Converts a human readable IP address to its packed in_addr representation
 +     * Like the builtin inet_pton() function, but fallback to
@@ -161,69 +181,72 @@ Index: rc-build/program/lib/Roundcube/rcube_utils.php
 +    }
 +
 +    /**
-      * Check if an URL point to a local network location.
-      *
-      * @param string $url
-@@ -429,11 +536,6 @@
-         $host = parse_url($url, \PHP_URL_HOST);
-
-         if (is_string($host)) {
--            $options = ParseStringFlag::IPV4_MAYBE_NON_DECIMAL
--                | ParseStringFlag::IPV4SUBNET_MAYBE_COMPACT
--                | ParseStringFlag::IPV4ADDRESS_MAYBE_NON_QUAD_DOTTED
--                | ParseStringFlag::MAY_INCLUDE_ZONEID;
--
-             $host = trim($host, '[].');
-
-             if (preg_match('/([0-9a-f.-]+)\.(nip|sslip)\.io$/i', $host, $matches)) {
-@@ -447,9 +549,14 @@
-                 }
-             }
-
-+            if (strpos($host, ':') !== false && ($n = strpos($host, '%')) > 0) {
-+                /* drop the zone ID */
-+                $host = substr($host, 0, $n);
-+            }
++     * Extract an IPv4 address embedded in a 6to4, IPv4-mapped or
++     * IPv4-compatible IPv6 address. These forms can carry an arbitrary
++     * (possibly public) IPv4 payload, so callers must range-check the
++     * extracted address rather than the whole embedding prefix. NAT64 is not
++     * handled here: is_local_url() treats its whole prefix as local.
++     *
++     * @param string $address_bin 4 or 16-byte packed IP address
++     *
++     * @return string|null Packed IPv4 address, or null if none is embedded
++     */
++    private static function extract_embedded_ipv4($address_bin)
++    {
++        if (strlen($address_bin) !== 16) {
++            return null;
++        }
 +
-             // TODO: This is pretty fast, but a single message can contain multiple links
-             // to the same target, maybe we should do some in-memory caching.
--            if ($address = Factory::parseAddressString($host, $options)) {
-+            if (is_string($address_bin = self::inet_pton2($host)) && ($address = @inet_ntop($address_bin)) !== false) {
-                 $nets = [
-                     '0.0.0.0',
-                     '127.0.0.0/8',    // loopback
-@@ -461,7 +568,8 @@
-                     '::1/128',
-                     'fc00::/7',
-                     'fe80::/10',      // IPv6 link-local
--                    '::ffff:0:0/96',  // RFC5156
-+                    '::ffff:0:0/96',  // IPv4-mapped, RFC5156
-+                    '::0.0.0.0/96',   // IPv4-compatible (deprecated), RFC4291 2.5.5.1
-                 ];
-
-                 return self::is_ip_in_range($address, $nets);
-@@ -488,15 +596,48 @@
-             return false;
-         }
-
--        $address = Factory::parseAddressString($ip);
-+        $address = @inet_pton($ip);
-
-         foreach ($whitelist as $entry) {
-             if ($entry === $ip) {
-                 return true;
-             }
--            if ($address && ($range = Factory::parseRangeString($entry)) && $range->contains($address)) {
--                return true;
--            }
++        if (substr($address_bin, 0, 2) === "\x20\x02") {
++            // 6to4 (2002::/16)
++            return substr($address_bin, 2, 4);
++        }
 +
-+            if ($address === false) {
-+                continue;
++        if (substr($address_bin, 0, 10) === str_repeat("\x00", 10) && substr($address_bin, 10, 2) === "\xff\xff") {
++            // IPv4-mapped (::ffff:0:0/96, RFC5156)
++            return substr($address_bin, 12, 4);
++        }
++
++        if (substr($address_bin, 0, 12) === str_repeat("\x00", 12)) {
++            // IPv4-compatible (::0.0.0.0/96, deprecated by RFC4291 2.5.5.1 but
++            // still resolved by inet_pton(3) and so by PHP/curl). This also
++            // matches :: and ::1, so callers must check the original address
++            // as well as the extracted one, not instead of it.
++            return substr($address_bin, 12, 4);
++        }
++
++        return null;
++    }
++
++    /**
++     * Check if an IP address matches an entry in the given whitelist.
++     * Entries may be exact IP addresses or CIDR ranges (e.g. '10.0.0.0/8', 'fc00::/7').
++     *
++     * @param string $ip        IP address to check
++     * @param array  $whitelist List of IPs or CIDR ranges
++     */
++    private static function is_ip_in_range($ip, array $whitelist): bool
++    {
++        if (empty($whitelist)) {
++            return false;
++        }
++
++        if (!is_string($address = @inet_pton($ip))) {
++            return false;
++        }
++
++        foreach ($whitelist as $entry) {
++            if ($entry === $ip) {
++                return true;
 +            }
 +
 +            if (($slash = strpos($entry, '/')) !== false) {
 +                $subnet = substr($entry, 0, $slash);
-+                $bits = (int) substr($entry, $slash + 1);
++                $prefix = substr($entry, $slash + 1);
++                if (!preg_match('/^[0-9]+$/D', $prefix)) {
++                    continue;
++                }
++                $bits = (int) $prefix;
 +            } else {
 +                $subnet = $entry;
 +                $bits = null;
@@ -236,6 +259,8 @@ Index: rc-build/program/lib/Roundcube/rcube_utils.php
 +
 +            if ($bits === null) {
 +                $bits = strlen($address) * 8;
++            } elseif ($bits > strlen($address) * 8) {
++                continue;
 +            }
 +
 +            $bytes = intdiv($bits, 8);
@@ -252,16 +277,155 @@ Index: rc-build/program/lib/Roundcube/rcube_utils.php
 +            }
 +
 +            return true;
++        }
++
++        return false;
++    }
++
++    /**
+      * Check if an URL point to a local network location.
+      *
+      * @param string $url
+@@ -430,20 +638,20 @@ class rcube_utils
+         $host = parse_url($url, \PHP_URL_HOST);
+ 
+         if (is_string($host)) {
+-            $options = ParseStringFlag::IPV4_MAYBE_NON_DECIMAL
+-                | ParseStringFlag::IPV4SUBNET_MAYBE_COMPACT
+-                | ParseStringFlag::IPV4ADDRESS_MAYBE_NON_QUAD_DOTTED
+-                | ParseStringFlag::MAY_INCLUDE_ZONEID;
+-
+             $host = trim($host, '[].');
+ 
+             if ($xip = self::xip_ip($host)) {
+                 $host = $xip;
+             }
+ 
++            if (strpos($host, ':') !== false && ($n = strpos($host, '%')) > 0) {
++                /* drop the zone ID */
++                $host = substr($host, 0, $n);
++            }
++
+             // TODO: This is pretty fast, but a single message can contain multiple links
+             // to the same target, maybe we should do some in-memory caching.
+-            if ($address = Factory::parseAddressString($host, $options)) {
++            if (is_string($address_bin = self::inet_pton2($host)) && ($address = @inet_ntop($address_bin)) !== false) {
+                 $nets = [
+                     '0.0.0.0',
+                     '127.0.0.0/8',    // loopback
+@@ -456,17 +664,21 @@ class rcube_utils
+                     '::/128',
+                     'fc00::/7',
+                     'fe80::/10',      // IPv6 link-local
+-                    '::ffff:0:0/96',  // RFC5156
+                     '64:ff9b::/96',   // RFC 6052 NAT64 (maps IPv4 incl. private ranges into IPv6)
+                     '64:ff9b:1::/48',  // (RFC 8215 local-use NAT64)
+                 ];
+ 
+-                // Extract embedded IPv4 address
+-                if ($address instanceof \IPLib\Address\IPv6 && ($embedded = $address->toIPv4())) {
+-                    $address = $embedded;
++                if (self::is_ip_in_range($address, $nets)) {
++                    return true;
++                }
++
++                if (is_string($embedded_bin = self::extract_embedded_ipv4($address_bin))
++                    && ($embedded = @inet_ntop($embedded_bin)) !== false
++                ) {
++                    return self::is_ip_in_range($embedded, $nets);
+                 }
+ 
+-                return self::is_ip_in_range($address, $nets);
++                return false;
+             }
+ 
+             // FIXME: Should we accept any non-fqdn hostnames?
+@@ -478,38 +690,6 @@ class rcube_utils
+     }
+ 
+     /**
+-     * Check if an IP address matches an entry in the given whitelist.
+-     * Entries may be exact IP addresses or CIDR ranges (e.g. '10.0.0.0/8', 'fc00::/7').
+-     *
+-     * @param string|AddressInterface $ip        IP address to check
+-     * @param array                   $whitelist List of IPs or CIDR ranges
+-     */
+-    private static function is_ip_in_range($ip, array $whitelist): bool
+-    {
+-        if (empty($whitelist)) {
+-            return false;
+-        }
+-
+-        if ($ip instanceof AddressInterface) {
+-            $address = $ip;
+-            $ip = (string) $ip;
+-        } else {
+-            $address = Factory::parseAddressString($ip);
+-        }
+-
+-        foreach ($whitelist as $entry) {
+-            if ($entry === $ip) {
+-                return true;
+-            }
+-            if ($address && ($range = Factory::parseRangeString($entry)) && $range->contains($address)) {
+-                return true;
+-            }
+-        }
+-
+-        return false;
+-    }
+-
+-    /**
+      * Extract IP address from a nip.io/sslip.io-style fqdn
+      *
+      * @return ?string IP address if found
+@@ -559,9 +739,7 @@ class rcube_utils
+         // IPv6 hex
+         $ipv6REHex = '/(^|\.)([[:xdigit:]]{32})($|\.)/';
+         if (preg_match($ipv6REHex, $host, $m)) {
+-            $words = str_split($m[2], 2);
+-            $words = array_map('hex2bin', $words);
+-            return (string) \IPLib\Address\IPv6::fromWords($words);
++            return implode(':', str_split($m[2], 4));
          }
-
-         return false;
+ 
+         return null;
 Index: rc-build/tests/Framework/UtilsTest.php
 ===================================================================
 --- rc-build.orig/tests/Framework/UtilsTest.php
 +++ rc-build/tests/Framework/UtilsTest.php
-@@ -690,6 +690,86 @@
+@@ -117,6 +117,28 @@ class UtilsTest extends TestCase
      }
-
+ 
+     /**
++     * Test that malformed proxy_whitelist CIDR entries match nothing
++     */
++    public function test_proxy_whitelist_malformed_cidr()
++    {
++        $config = \rcube::get_instance()->config;
++        $_SERVER['REMOTE_ADDR'] = '172.16.0.1';
++
++        foreach (['10.0.0.0/', '10.0.0.0/x', '10.0.0.0/-1', '10.0.0.0/33', '0.0.0.0/8x'] as $entry) {
++            $config->set('proxy_whitelist', [$entry]);
++            $this->assertFalse(\rcube_utils::check_proxy_whitelist_ip(), $entry);
++        }
++
++        $_SERVER['REMOTE_ADDR'] = '2001:db8::1';
++        foreach (['::/', '::/abc', '::/129'] as $entry) {
++            $config->set('proxy_whitelist', [$entry]);
++            $this->assertFalse(\rcube_utils::check_proxy_whitelist_ip(), $entry);
++        }
++
++        $config->set('proxy_whitelist', []);
++    }
++
++    /**
+      * Test proxy_whitelist with CIDR ranges
+      */
+     public function test_proxy_whitelist_cidr()
+@@ -740,6 +762,86 @@ class UtilsTest extends TestCase
+     }
+ 
      /**
 +     * Test inet_pton2()
 +     *
@@ -346,33 +510,21 @@ Index: rc-build/tests/Framework/UtilsTest.php
       * Test is_local_url()
       *
       * @dataProvider provide_is_local_url_cases
-@@ -708,12 +788,17 @@
-         return [
-             // Local hosts
-             ['https://127.0.0.1', true],
+@@ -804,7 +906,17 @@ class UtilsTest extends TestCase
+             ['http://[64:ff9b::7f00:1]/', true],
+             ['http://[2002:a9fe:a9fe::]/', true],
+             ['http://[2002:7f00:1::]/', true],
 +            ['https://127.00.000.0', true],
-             ['https://10.1.1.1', true],
-             ['https://172.16.0.1', true],
-             ['https://192.168.0.100', true],
-             ['https://169.254.0.200', true],
-             ['http://[fc00::1]', true],
 +            ['http://[fc00::1%1]', true],
-             ['ftp://[::1]:8080', true],
 +            ['https://[127.0.0.1]', true],
-+            ['https://[::127.0.0.1]', true],
++            ['https://[::127.0.0.1]', true], // IPv4-compatible (RFC4291 2.5.5.1)
++            ['http://00000000000000000000000000000001.nip.io', true], // ::1
 +            ['https://[::ffff:192.168.1.2]', true],
-             ['//127.0.0.1', true],
-             ['http://localhost', true],
-             ['http://localhost.localdomain', true],
-Index: rc-build/composer.json
-===================================================================
---- rc-build.orig/composer.json
-+++ rc-build/composer.json
-@@ -9,7 +9,6 @@
-         "guzzlehttp/promises": "^2.0",
-         "league/commonmark": "^2.7",
-         "masterminds/html5": "~2.9.0",
--        "mlocati/ip-lib": "^1.22.0",
-         "pear/auth_sasl": "~1.2.0",
-         "pear/crypt_gpg": "~1.7.0",
-         "pear/mail_mime": "~1.10.11",
+             // Non-local hosts
++            ['https://[::8.8.8.8]', false], // IPv4-compatible embedding a public address stays non-local
++            ['https://[2002:808:808::]', false], // 6to4 embedding a public address (8.8.8.8) stays non-local
++            ['https://[::ffff:8.8.8.8]', false], // IPv4-mapped embedding a public address stays non-local
++            ['http://20014860486000000000000000008888.nip.io', false], // 2001:4860:4860::8888
+             ['http://[2001:470::76:0:0:0:2]', false],
+             ['http://domain.tld', false],
+             ['http://20.0.0.1.nip.io', false],

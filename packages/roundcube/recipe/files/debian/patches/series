@@ -10,6 +10,7 @@ use-embedded-jquery-for-http-authentication.patch
 rename-python-to-python3.patch
 Avoid-dependency-on-new-package-mlocati-ip-lib.patch
 lower-guzzle-crypt_gpg-floors-for-trixie.patch
+drop-symfony-polyfill-php84-dep.patch
 backport-php85-array-first-last.patch
 update-composer-pear-package-names.patch
 trim-jsdeps-to-unpackaged-libs.patch

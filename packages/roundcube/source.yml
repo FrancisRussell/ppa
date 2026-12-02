@@ -1,5 +1,5 @@
 repo: https://github.com/roundcube/roundcubemail
-pin: 0d05c37a6e565b1ff0f3a4472081f20a64d569a1
+pin: a661375f284e15c8b5d83eabde95ba154502d42a
 targets:
   - codename: trixie
     arch: amd64
