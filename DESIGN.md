@@ -147,15 +147,53 @@ so any LFS object removed from the pool is immediately unreferenced and
 eligible for pruning. Force-pushing is required as a consequence; this is safe
 because gh-pages is a generated branch that is never edited by hand.
 
+### Signing key isolation
+
+A package build runs upstream code: build scripts, test suites and
+dependencies fetched at build time. The build container is privileged, so that
+code can become root on the runner, and anything else in the same job,
+including its secrets, is within its reach. The `build` job therefore has
+read-only repository access and never sees `APT_SIGNING_KEY`. Each matrix
+entry's `build` job (one package, codename and arch) uploads its build output
+and upstream version as a GitHub Actions artifact for a separate `publish` job.
+
+The `publish` job runs only this repository's code, from the commit the
+workflow run is for (on a pull request, the PR merged into its base). It is
+the only job with the signing key and with write access to gh-pages. It treats
+the artifact as untrusted:
+
+- Every `.deb` must be a binary package declared in
+  `packages/<pkg>/recipe/files/debian/control` (or that package's `-dbgsym`).
+  Every recipe needs a control file listing all the binary packages it builds.
+- Every `.dsc` and `.tar.*` must belong to that control file's source package.
+- The upstream version is validated again, because it comes from the artifact
+  and is written to step outputs, the build record and the commit message.
+
+A compromised build of one package therefore cannot publish packages under
+another package's name.
+
+Three limits remain:
+
+- A compromised build can still produce a malicious version of its own
+  package, which is then signed normally.
+- Every job in a run can upload artifacts under any name, so a compromised
+  build could replace another entry's artifact with packages carrying that
+  entry's names.
+- Build jobs share the Actions cache, so a compromised build could plant cache
+  entries that a later build of another package restores.
+
 ### Concurrent publish safety
 
-Multiple matrix jobs may finish and attempt to publish to gh-pages
-simultaneously. Each job clones gh-pages, stages its packages and regenerated
-APT metadata, and pushes using `--force-with-lease`. If the push is rejected
-(another job pushed first), the job fetches the new state, resets to it,
-re-stages its own packages on top (so the combined result contains both jobs'
-packages and fully regenerated metadata), and retries. Up to three attempts are
-made.
+Publish jobs run one at a time (`max-parallel: 1`), so they don't race each
+other. Runs on main share a concurrency group that never cancels a run in
+progress, so publish jobs from different runs don't overlap either. Other
+writers to gh-pages, such as the README workflow, can still push in between.
+Each publish clones gh-pages, stages its packages and regenerated APT
+metadata, and pushes using `--force-with-lease`. If the push is rejected
+(another writer pushed first), the job fetches the new state, resets to it,
+re-stages its own packages on top (so the combined result contains both
+writers' changes and fully regenerated metadata), and retries. Up to three
+attempts are made.
 
 ### Python for complex logic
 
@@ -168,7 +206,8 @@ source resolution.
 
 ## Build Flow
 
-Each workflow run passes through five jobs.
+The workflow defines six jobs. `build`, `publish` and `manage-issues` run once
+per matrix entry.
 
 **`generate-matrix`** (runs once): `generate_matrix.py` calls `resolve_source.py`
 for each package to resolve `source.yml` to a pinned commit, then
@@ -176,51 +215,66 @@ for each package to resolve `source.yml` to a pinned commit, then
 a `{key, meta}` pair. Each key is hashed; if a matching build record already
 exists on gh-pages the target is skipped. The surviving targets form the CI
 matrix. The current gh-pages SHA is also captured here so the `deploy-pages`
-job can detect whether any build job actually published.
+job can detect whether any publish job actually pushed.
 
-**`build`** (one job per matrix entry):
+**`build`** (one job per matrix entry, with read-only repository access):
 
 1. `parse-build-config.py <package>` reads `caching.yml` and `build-deps.yml`
    and emits GitHub Actions step outputs that control the subsequent install
    steps (apt deps, Rust toolchain, sccache, etc.).
 2. The source repo is cloned and the pinned commit checked out.
-3. `recipe/get-version.sh <src>` is called to obtain the upstream version string.
+3. `recipe/get-version.sh <src>` is called to obtain the upstream version
+   string, which `check-upstream-version.sh` validates.
 4. `recipe/build.sh <version> <src> <pool> <codename>` runs the package-specific
-   build. For most packages this copies `recipe/files/debian/` into the source
-   tree and delegates to `scripts/build-deb.sh`, which:
+   build. Each current package's `build.sh` copies `recipe/files/debian/` into
+   the source tree and delegates to `scripts/build-deb.sh`, which:
    - Sources `maintainer.sh` for maintainer identity (`DEBEMAIL`, `DEBFULLNAME`).
    - If `debian/source/format` is present, creates an `.orig.tar.gz` from the
      git checkout and does a source+binary build; otherwise binary-only.
    - Runs `mk-build-deps` to satisfy `Build-Depends`.
    - Runs `dch` to prepend a timestamped changelog entry.
-   - Runs `dpkg-buildpackage` and moves all produced artifacts (`.deb`, `.dsc`,
+   - Runs `dpkg-buildpackage` and moves all produced files (`.deb`, `.dsc`,
      `.tar.*`) to the pool directory.
-5. The `publish-ppa` action clones gh-pages and stages the publish: it deletes
-   stale build records for the same upstream version and arch, copies the new
-   artifacts into the pool, writes a new build record, then runs `gc-pool.sh`
-   to remove any pool files no longer referenced by any record across all arches.
-   `update-repo.sh` regenerates the APT `Packages`, `Sources`, and `Release`
-   indices. The staged result is then committed and pushed. If a concurrent job
-   has pushed in the meantime the push is rejected; the action fetches, resets
-   to the new remote state, re-stages on top of it (so both jobs' packages end
-   up in the final commit), and retries up to three times.
+5. The build output and upstream version are uploaded as an artifact for the
+   `publish` job.
 6. On main, the job's final status (`success` or `failure`) is uploaded as a
    small artifact for consumption by `manage-issues`.
 
+**`publish`** (one job per matrix entry, run one at a time once all builds
+have finished; see "Signing key isolation"):
+
+1. Downloads the entry's build artifact. If the build failed or was cancelled
+   there is none, and the job fails.
+2. Validates the version again, and runs `check-publish-artifacts.sh` to check
+   that every package belongs to this recipe.
+3. The `publish-ppa` action clones gh-pages and stages the publish: it deletes
+   stale build records for the same upstream version and arch, copies the built
+   files into the pool, writes a new build record, then runs `gc-pool.sh`
+   to remove any pool files no longer referenced by any record across all
+   arches. `update-repo.sh` regenerates and signs the APT `Packages`,
+   `Sources`, and `Release` indices. The staged result is then committed and
+   pushed, retrying as described in "Concurrent publish safety". Outside main
+   this is a dry run: it stages but doesn't push.
+4. On main, the job's final status is uploaded as an artifact for
+   `manage-issues`.
+
 **`manage-issues`** (one job per matrix entry, main branch only): Downloads the
-status artifact from the corresponding `build` job and calls
-`manage-build-issue.sh`. On failure, opens a GitHub issue if one is not already
+status artifacts from the corresponding `build` and `publish` jobs and calls
+`manage-build-issue.sh` with the build's status, or the publish status if the
+build succeeded. On failure, opens a GitHub issue if one is not already
 open for that package/codename/arch combination. On success, closes any open
 issue. Runs in a separate job on the GitHub-hosted runner (not inside the build
 container) so that the `GITHUB_TOKEN` with `issues: write` is never accessible
 to the package build.
 
-**`all-builds-passed`** (runs once): Checks that `generate-matrix` and `build`
-both succeeded; used as a required status check on the main branch.
+**`all-builds-passed`** (runs once): Checks that `generate-matrix` succeeded
+and that no `build` or `publish` job failed (cancelled or skipped jobs don't
+count as failures); used as a required status check on the main branch.
 
-**`deploy-pages`** (runs once, after all build jobs): If gh-pages changed since
-the SHA captured in `generate-matrix`, the `deploy-site` action deploys the
-updated gh-pages branch to GitHub Pages.
+**`deploy-pages`** (runs once on main, after all publish jobs, including when
+some builds or publishes failed): If gh-pages changed since the SHA captured
+in `generate-matrix`, the `deploy-site` action deploys the updated gh-pages
+branch to GitHub Pages.
 
 ---
 
@@ -242,6 +296,8 @@ packages/<pkg>/
 scripts/
   build-deb.sh                  # shared script: stamp changelog, run dpkg-buildpackage, collect artifacts
   check-deb-arch.sh             # verifies ELF binaries in a .deb match its declared architecture
+  check-publish-artifacts.sh    # checks a build's output only contains the recipe's own packages
+  check-upstream-version.sh     # validates an upstream version string
   go-cross-env.sh               # sets GOARCH/CC/CGO_ENABLED for cross-compilation (source this)
   maintainer.sh                 # exports DEBEMAIL/DEBFULLNAME for dch
   manage-build-issue.sh         # opens/closes GitHub issues tracking build failures
