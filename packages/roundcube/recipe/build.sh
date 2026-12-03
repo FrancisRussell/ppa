@@ -11,24 +11,26 @@ REPO_ROOT=$(readlink -f "$SCRIPT_DIR/../../..")
 # tinymce, tinymce-langs and openpgp have no Debian package (unlike the other
 # bundled JS libraries, which debian/roundcube-core.links symlinks in from
 # real system packages), so this PPA fetches them here instead of via
-# Debian's gbp import-orig --uscan secondary-tarball mechanism. Versions,
-# URLs and sha1s are taken from upstream's own jsdeps.json at this commit.
+# Debian's gbp import-orig --uscan secondary-tarball mechanism. Versions and
+# URLs are taken from upstream's own jsdeps.json at this commit. Each sha256
+# is of the file matching jsdeps.json's sha1, except tinymce-langs, which
+# jsdeps.json doesn't hash. Its URL ignores the version, but TinyMCE 5 is
+# end-of-life, so the file it serves is frozen.
 TINYMCE_VERSION=5.10.9
 TINYMCE_URL="https://download.tiny.cloud/tinymce/community/tinymce_${TINYMCE_VERSION}.zip"
-TINYMCE_SHA1=ea53c43cc4cf932d9fb88dbb66e4671f1e858951
+TINYMCE_SHA256=b56e8f923bd1096795ae82c4c405505992b30c4112116ba01c608410730a7655
 
 TINYMCE_LANGS_URL="https://download.tiny.cloud/tinymce/community/languagepacks/5/langs.zip?v=${TINYMCE_VERSION}"
+TINYMCE_LANGS_SHA256=f7feab3ef0d6ff56e8bed42d6cc4c2d226842824007ee1d5bb64194ed99ec162
 
 OPENPGP_VERSION=6.3.0
 OPENPGP_URL="https://cdn.jsdelivr.net/npm/openpgp@${OPENPGP_VERSION}/dist/openpgp.min.js"
-OPENPGP_SHA1=fcfc7c22633bd018b7793de050dbde9b0d284799
+OPENPGP_SHA256=46d3e5b6bfe4f0d19b44fd3aa826ac1c67174e95a97be082a3982160b6caae4e
 
 fetch_and_verify() {
-  local url=$1 dest=$2 sha1=$3
+  local url=$1 dest=$2 sha256=$3
   wget -q -O "$dest" "$url"
-  if [ -n "$sha1" ]; then
-    echo "$sha1  $dest" | sha1sum -c -
-  fi
+  echo "$sha256  $dest" | sha256sum -c -
 }
 
 # dbconfig-common's debian/sql/<db>/<version> migrations (see
@@ -81,16 +83,16 @@ check_sql_migrations
 
 # debian/rules expects these at the same top-level component directories
 # Debian's own multi-component orig tarball would place them at.
-fetch_and_verify "$TINYMCE_URL" tinymce.zip "$TINYMCE_SHA1"
+fetch_and_verify "$TINYMCE_URL" tinymce.zip "$TINYMCE_SHA256"
 unzip -q tinymce.zip
 rm tinymce.zip
 
-fetch_and_verify "$TINYMCE_LANGS_URL" tinymce-langs.zip ""
+fetch_and_verify "$TINYMCE_LANGS_URL" tinymce-langs.zip "$TINYMCE_LANGS_SHA256"
 mkdir tinymce-langs
 unzip -q -j tinymce-langs.zip -d tinymce-langs
 rm tinymce-langs.zip
 
-fetch_and_verify "$OPENPGP_URL" plugins/enigma/openpgp.min.js "$OPENPGP_SHA1"
+fetch_and_verify "$OPENPGP_URL" plugins/enigma/openpgp.min.js "$OPENPGP_SHA256"
 
 # The files fetched above aren't part of the .orig.tar.gz (git archive only
 # sees committed content), so dpkg-source treats them as source-package-local
