@@ -200,7 +200,8 @@ library (`openpgp`, used by the enigma plugin since 1.7):
    `tinymce`, `tinymce-langs` and `openpgp` (OpenPGP.js). Debian would
    import these as extra upstream tarballs. This PPA's build containers
    have network access, so `recipe/build.sh` downloads them and checks
-   each against a recorded sha1. It unpacks them to the top-level
+   each against a recorded sha256, including `tinymce-langs`, which
+   upstream's `jsdeps.json` doesn't hash. It unpacks them to the top-level
    directories `debian/rules` expects: `tinymce_5.10.9.zip` already wraps
    its files in `tinymce/`, and `langs.zip` keeps them under `langs/`, so
    `build.sh` flattens it with `unzip -j`.
@@ -374,9 +375,10 @@ package.
    for any upstream schema files newer than `2025092300`.
    `check_sql_migrations()` fails the build until you do, but choosing
    what goes in the file and naming it is manual.
-7. **Re-check the build-time downloads** in `recipe/build.sh`
-   (`TINYMCE_VERSION`, `TINYMCE_SHA1`, `OPENPGP_VERSION`, `OPENPGP_SHA1`)
-   against the new tag's `jsdeps.json`.
+7. **Re-check the build-time downloads** in `recipe/build.sh` against the
+   new tag's `jsdeps.json`. If a version or sha1 changed, download the new
+   file, check it against `jsdeps.json`'s sha1, and record its sha256 in
+   `build.sh`.
 8. **Re-check the noble exclusion** (see "Build targets") against noble's
    current package versions.
 9. **Re-check `composer.json`'s `"php"` constraint and any new
