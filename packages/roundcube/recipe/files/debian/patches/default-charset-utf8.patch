@@ -11,7 +11,7 @@ diff --git a/config/defaults.inc.php b/config/defaults.inc.php
 index 6e80aa9..36a5731 100644
 --- a/config/defaults.inc.php
 +++ b/config/defaults.inc.php
-@@ -1267,7 +1267,7 @@ $config['collected_senders'] = true;
+@@ -1331,7 +1331,7 @@ $config['collected_senders'] = true;
  // ----------------------------------
  
  // Use this charset as fallback for message decoding

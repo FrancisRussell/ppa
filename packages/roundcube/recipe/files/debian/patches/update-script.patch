@@ -2,11 +2,15 @@ From: Sandro Knauß <bugs@sandroknauss.de>
 Date: Fri, 13 Mar 2015 00:42:00 +0100
 Subject: Patch update scripts to work with Debian package
 
+Under DEBIAN_PKG the schema update is left to dbconfig-common, so that
+branch sets $success itself: update.sh exits non-zero when $success is
+false, and the postinst runs it under set -e.
+
 Forwarded: not-needed
 ---
- bin/update.sh                      | 19 +++++++++++--------
+ bin/update.sh                      | 23 +++++++++++++++--------
  program/include/rcmail_install.php | 33 +++++++++++++++++++++++++++++----
- 2 files changed, 40 insertions(+), 12 deletions(-)
+ 2 files changed, 44 insertions(+), 12 deletions(-)
 
 Index: rc-build/bin/update.sh
 ===================================================================
@@ -57,12 +61,16 @@ Index: rc-build/bin/update.sh
                          foreach (['main', 'db'] as $file) {
                              @unlink(RCMAIL_CONFIG_DIR . '/' . $file . '.inc.php');
                          }
-@@ -166,7 +169,7 @@ if ($RCI->configured) {
+@@ -166,7 +169,11 @@ if ($RCI->configured) {
      }
  
      // check database schema
 -    if (!empty($RCI->config['db_dsnw'])) {
-+    if (!DEBIAN_PKG && !empty($RCI->config['db_dsnw'])) {
++    if (DEBIAN_PKG) {
++        // dbconfig-common owns the schema. This stands in for db_update()'s
++        // result, which is what resets $success after the config checks.
++        $success = true;
++    } elseif (!empty($RCI->config['db_dsnw'])) {
          echo "Executing database schema update.\n";
          $success = rcmail_utils::db_update(INSTALL_PATH . 'SQL', 'roundcube', $opts['version'], ['errors' => true]);
      }

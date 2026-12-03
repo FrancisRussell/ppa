@@ -7,30 +7,29 @@ Debian doesn't package Roundcube 1.7 (`debian/latest` on salsa is 1.6.19).
 ## Sources
 
 - Upstream: <https://github.com/roundcube/roundcubemail>, pinned (not
-  tracked) via `source.yml` at tag `1.7.4`, commit
-  `0d05c37a6e565b1ff0f3a4472081f20a64d569a1`. Pinned rather than
+  tracked) via `source.yml` at tag `1.7.7`, commit
+  `a661375f284e15c8b5d83eabde95ba154502d42a`. Pinned rather than
   `track: latest_release` because Roundcube maintains two concurrent release
   lines and `latest_release` can't express "stay on the 1.7.x line."
 - Debian packaging base: <https://salsa.debian.org/roundcube-team/roundcube>,
   `debian/latest` branch (1.6.19+dfsg-1). `debian/` was bulk-copied from
-  there; patches were rebased forward onto 1.7.4.
+  there; patches were rebased forward onto 1.7.7.
 
 ## What's changed against Debian's 1.6.x packaging
 
 ### Patch series (`debian/patches/`)
 
 Most of salsa's patch series is upstream cherry-picks already merged into
-1.7.4, so they're dropped. What's kept or added:
+1.7.7, so they're dropped. What's kept or added:
 
 Ported forward unchanged: `dbconfig-common-support.patch`,
-`debianize-config.patch`, `update-script.patch`,
-`use-enchant.patch`, `default-charset-utf8.patch`,
+`debianize-config.patch`, `use-enchant.patch`, `default-charset-utf8.patch`,
 `debianize-password-plugin.patch`,
 `map-sqlite3-to-sqlite.patch` (Debian bug #714727),
 `use-embedded-jquery-for-http-authentication.patch`,
 `rename-python-to-python3.patch`, `use-system-JQueryUI.patch`.
 
-Ported forward but hand-rebased against 1.7.4's actual code (upstream moved
+Ported forward but hand-rebased against 1.7.7's actual code (upstream moved
 on since whatever version the original Debian patch targeted):
 
 - `fix-install-path.patch` - Debian's original patch (by Guilhem Moulin)
@@ -44,23 +43,64 @@ on since whatever version the original Debian patch targeted):
   tree and requests `installer.php`, which needs to find
   `program/include/iniset.php` there too, not at the hardcoded install
   location.
+- `update-script.patch` - on every upgrade the postinst runs
+  `bin/update.sh` with `DEBIAN_PKG=1` to merge the old config into
+  `config.inc.php.dpkg-new`. Schema upgrades are dbconfig-common's job
+  (see "dbconfig-common migrations and the build-time guard" below), so in
+  this mode the patch skips `update.sh`'s schema step. Since 1.7.6,
+  `update.sh` exits 1 when its `$success` flag is false. Its config checks
+  set the flag to false even when they find nothing (`check_config()`
+  returns an array of empty lists, which PHP treats as true), and only
+  the schema step sets it back to true. So the
+  patch makes the skipped schema step set `$success = true` itself.
+  Without that, every upgrade fails in the postinst, which runs under
+  `set -e`.
 - `Avoid-dependency-on-new-package-mlocati-ip-lib.patch` (Debian bug
-  #1131182) - avoids a dependency on `mlocati/ip-lib` (not packaged in
-  Debian), introduced upstream to fix **CVE-2026-35540** (SSRF via
-  obfuscated IP-literal parsing in `is_local_url()`). 1.7.4 has refactored
-  `is_local_url()` to delegate range checks to a shared `is_ip_in_range()`
-  helper (also used for `proxy_whitelist` checks against
-  `$_SERVER['REMOTE_ADDR']`), so this patch removes the `IPLib\Factory`
-  calls from that helper instead, doing CIDR matching by hand against
-  `inet_pton()`. The obfuscation-resistant parsing itself (`inet_pton2()`)
-  is unchanged from Debian's fix. Debian's own patch also added dedicated
-  CVE-regression cases to `tests/Framework/UtilsTest.php`; that hunk is
-  restored here (rebased onto the current PSR-4/attribute-based test
-  structure) and extended with an IPv4-compatible-IPv6 case - see "Two
-  separate test mechanisms" below.
+  #1131182) - upstream's fix for **CVE-2026-35540** depends on
+  `mlocati/ip-lib` (IPLib), which Debian doesn't package. The CVE is an SSRF via
+  obfuscated IP literals in `is_local_url()`, which decides whether a URL
+  points at the local network (e.g. before the CSS proxy fetches it).
+  This patch reimplements what upstream uses the library for:
+  - Parsing: `inet_pton2()`, from Debian's original version of this
+    patch, accepts obfuscated IPv4 literals such as `0x7f.1` that
+    browsers resolve but `inet_pton()` rejects.
+  - Range checks: `is_ip_in_range()` matches CIDR entries against
+    `inet_pton()` output. It also serves the `proxy_whitelist` checks.
+    Like IPLib, it ignores entries with a malformed prefix.
+  - IPv4 embedded in IPv6: for 6to4 (`2002::/16`) and IPv4-mapped
+    (`::ffff:a.b.c.d`) addresses, upstream extracts the IPv4 address and
+    range-checks that. `extract_embedded_ipv4()` does the same, and also
+    handles the deprecated IPv4-compatible form (`::a.b.c.d`, RFC4291
+    2.5.5.1). `inet_pton(3)` still parses that form, so PHP and curl do
+    too.
+    Upstream misses that form, so `https://[::127.0.0.1]` isn't local
+    there. Only the extracted address is checked, never the whole
+    prefix, because these forms can carry a public address:
+    `[::8.8.8.8]` must not count as local. NAT64 addresses
+    (`64:ff9b::/96`, `64:ff9b:1::/48`) embed an IPv4 address too, but are
+    the exception: upstream treats every address in those prefixes as
+    local without extracting anything, since a NAT64 gateway translates
+    them to IPv4 addresses that may be private. This patch keeps that.
+  - nip.io-style hosts: services such as nip.io resolve names like
+    `127.0.0.1.nip.io` to the IP written in the name. Upstream's
+    `xip_ip()` recognises a fixed list of such domains and checks the
+    embedded IP instead. Its branch for the 32-hex-digit IPv6 form
+    (`00000000000000000000000000000001.nip.io`) always fails, because
+    `IPv6::fromWords()` is passed 16 byte strings rather than 8 integer
+    words, so those hosts slip past the check. This patch's version
+    works. The domain list only stops lazy attempts:
+    `is_local_url()` never resolves hostnames, so any attacker-controlled
+    name pointing at a local address gets through.
+
+  The IPv4-compatible and nip.io gaps are both still open upstream as of
+  1.7.7. Both are minor but worth reporting: modern Linux doesn't route
+  `::a.b.c.d` to the embedded address, and the nip.io list is easy to
+  bypass anyway. Debian's original patch also
+  added CVE-regression test cases, restored here with extra cases for
+  the behaviour above.
 - `update-composer-pear-package-names.patch` - renames `pear/*` requires to
   `pear-pear.php.net/*` (pkg-php-tools' PEAR-channel naming convention) and
-  relaxes `~`/`^` version operators to `>=`, rewritten against 1.7.4's
+  relaxes `~`/`^` version operators to `>=`, rewritten against 1.7.7's
   actual dependency list.
 - `trim-jsdeps-to-unpackaged-libs.patch` - trims `jsdeps.json` to libraries
   this package doesn't source another way (see JS/CSS strategy below), so
@@ -79,6 +119,14 @@ New patches, not in Debian's 1.6.19 packaging at all:
   hits). See the release checklist below - this needs re-justifying at
   every version bump, and a bad re-justification fails silently (builds
   against a too-old library instead of erroring).
+- `drop-symfony-polyfill-php84-dep.patch` - upstream also requires
+  `symfony/polyfill-php84`, likewise not packaged in Debian. Unlike
+  `backport-php85-array-first-last.patch` below, no code backport is
+  needed. Upstream needs it for PHP 8.4 APIs, chiefly the `Pdo\Mysql`
+  class used by `program/lib/Roundcube/db/mysql.php`. Trixie's PHP 8.4
+  provides that natively whenever `pdo_mysql` is loaded, which
+  `roundcube-mysql`'s `php-mysql` dependency ensures. Resolute's PHP 8.5
+  does too. Dropping the `composer.json` dependency declaration is enough.
 - `backport-php85-array-first-last.patch` - upstream requires
   `symfony/polyfill-php85`, not packaged anywhere in Debian (trixie, sid,
   or backports). Not a version-floor nicety - `array_first()`/`array_last()`
@@ -117,7 +165,7 @@ Ported forward but hand-rebased (structural change, not just content):
 ### `debian/control`
 
 - `php-guzzlehttp-promises` and `php-league-commonmark` added to
-  `Build-Depends` - real 1.7.4 composer requires salsa's 1.6.19-era control
+  `Build-Depends` - real 1.7.7 composer requires salsa's 1.6.19-era control
   didn't have.
 - `libjs-less` added to `roundcube-core`'s `Depends` - a gap in Debian's
   *own* control file (their `roundcube-core.links` symlinks
@@ -232,7 +280,7 @@ resolve `cleancss:arm64`, which doesn't exist as a meaningful concept for
 an arch:all Node.js tool. Debian's own buildds never hit this because they
 build arm64 natively rather than cross-compiling.
 
-Ubuntu noble's PHP composer-library versions are too old for 1.7.4's
+Ubuntu noble's PHP composer-library versions are too old for 1.7.7's
 actual `composer.json` floors even after the guzzle/crypt_gpg floor patch
 above: `guzzlehttp/promises` needs `>=2.0` (noble has 1.5.3),
 `guzzlehttp/guzzle` needs `>=7.9.2` (noble has 7.4.5), `league/commonmark`
@@ -301,6 +349,11 @@ than it's worth for a package this dependency-heavy.
    installed, so such a call would fail at runtime with no build-time
    warning. `backport-php85-array-first-last.patch` is the existing
    example of this class of issue.
+10. **Re-check `bin/update.sh`'s exit status under `DEBIAN_PKG=1`**
+    against `update-script.patch`. The postinst runs it under `set -e`, so
+    any new upstream failure path that the Debian mode doesn't satisfy
+    breaks upgrades. CI only builds and runs phpunit, so it doesn't catch
+    this.
 
 ## Switching to Debian's official package
 
@@ -314,10 +367,10 @@ retired in favor of it, what to check:
    - it has no idea what schema state the database is actually in. `apt`
    treats the switch as an ordinary upgrade of the same `roundcube-core`
    package name, so the "old version" dbconfig-common sees is literally
-   this PPA's build version (`1.7.4-ppa<timestamp>`).
+   this PPA's build version (`1.7.7-ppa<timestamp>`).
 
    Debian's own future packaging will almost certainly not freeze at
-   exactly upstream `1.7.4` - by the time they package 1.7 at all, they'll
+   exactly upstream `1.7.7` - by the time they package 1.7 at all, they'll
    likely start from whatever 1.7.x is current then. Since `sqlupdate`
    (below) naturally bundles everything since their last captured
    migration point into one file named after whatever version they're
@@ -409,24 +462,24 @@ Roundcube maintains two concurrent release lines, so `latest_release`
 can't express "stay on the 1.7.x line." More importantly, every item in
 the release checklist above needs a human to actually look at the diff
 between old and new pinned commits before it's safe to ship - the CVE fix
-alone required hand-rewriting for 1.7.4's refactored code, and the
+alone required hand-rewriting for 1.7.7's refactored code, and the
 composer floor patches are explicitly pinned-commit-scoped. Auto-bumping
 would silently build against whatever's newest without any of that review
 happening.
 
-Empirically, patch-release schema changes are rare but not impossible to
-rule out: both new upstream SQL migrations captured in `1.7.4-1` landed
-exactly at the `1.7.0` tag and are unchanged through `1.7.4`, and no new
+Empirically, patch-release schema changes are rare but possible: both new upstream SQL migrations captured in `1.7.4-1` landed
+exactly at the `1.7.0` tag and are unchanged through `1.7.7`, and no new
 schema file appeared anywhere across the entire 1.6.x line (1.6.0 through
 1.6.19, 19 point releases) - but the checklist's diff step still needs to
-run every time regardless, since a missed migration fails silently rather
-than at build time.
+run every time regardless. `check_sql_migrations()` catches new
+migration files, but not upstream edits to ones already captured, and
+those fail silently.
 
 ### Two separate test mechanisms
 
 - **`dh_auto_test`** (upstream's phpunit suite, runs at build time) -
-  enabled; runs the full suite (1335 tests) with `--fail-on-skipped`.
-  None of salsa's own test-enablement patches apply as-is to 1.7.4 -
+  enabled; runs the full suite with `--fail-on-skipped`.
+  None of salsa's own test-enablement patches apply as-is to 1.7.7 -
   upstream moved on since whichever version each was written against
   (phpunit-11 attribute syntax, the `tests/` tree's `Roundcube\Tests`
   namespace, and the `.github/` -> `.ci/` config-file move all postdate
@@ -480,21 +533,11 @@ than at build time.
     removing the `jqueryui` plugin's now-bundled `js/i18n/` datepicker
     files before symlinking that path to the system `libjs-jquery-ui`
     package's copy (upstream started bundling its own).
-  - `Avoid-dependency-on-new-package-mlocati-ip-lib.patch`'s own
-    CVE-regression test-suite hunk (extra `tests/Framework/UtilsTest.php`
-    cases exercising the obfuscated-IP-literal parsing the CVE fix
-    addresses) is restored, rebased onto the current
-    PSR-4/attribute-based test structure. Restoring it surfaced a real
-    gap: upstream's own `is_local_url()` `$nets` list only special-cases
-    IPv4-*mapped* IPv6 addresses (`::ffff:a.b.c.d`, already covered by
-    several of upstream's own existing test cases), not the older
-    IPv4-*compatible* form (`::a.b.c.d`, deprecated by RFC4291 2.5.5.1
-    but still resolved by `inet_pton(3)` and so by PHP/curl) that
-    Debian's original, inlined version of this check also covered. A
-    URL like `https://[::127.0.0.1]` was therefore not recognised as
-    local - the same class of obfuscated-IP-literal SSRF-filter bypass
-    this CVE fix otherwise closes. Fixed by adding a parallel
-    `'::0.0.0.0/96'` entry to the `$nets` list.
+  - `Avoid-dependency-on-new-package-mlocati-ip-lib.patch` adds
+    CVE-regression cases to `tests/Framework/UtilsTest.php`: obfuscated
+    IP literals, the IPv4-compatible form, public addresses embedded in
+    IPv6 that must stay non-local, nip.io IPv6-hex hosts and malformed
+    `proxy_whitelist` prefixes (see the patch's entry above).
 - **`debian/tests/*`** (autopkgtest / DEP-8, runs after the package is
   built and installed) - not addressed at all yet. Exercises things like
   config file ownership/permissions, the dedicated system user, and the

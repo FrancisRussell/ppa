@@ -20,6 +20,12 @@ would silently make the package build against a too-old library instead
 of failing loudly. Re-check both projects' changelogs between the old
 and new pinned commit before assuming this patch still applies as-is.
 
+Re-checked for the 1.7.7 bump: upstream's declared floors are unchanged
+since 1.7.4, there's still no Console_CommandLine/PinCliParameters/
+SimpleCliWrapper reference anywhere under plugins/ or program/, and
+Debian trixie still ships guzzlehttp/guzzle 7.9.2-0.1 and php-crypt-gpg
+1.6.11-1.
+
 Forwarded: not-needed
 ---
 Index: rc-build/composer.json
@@ -28,7 +34,7 @@ Index: rc-build/composer.json
 +++ rc-build/composer.json
 @@ -5,12 +5,12 @@
      "require": {
-         "php": ">=8.1 <8.6",
+         "php": ">=8.1",
          "bacon/bacon-qr-code": "^3.0.0",
 -        "guzzlehttp/guzzle": "^7.10.0",
 +        "guzzlehttp/guzzle": "^7.9.2",
@@ -38,6 +44,6 @@ Index: rc-build/composer.json
          "pear/auth_sasl": "~1.2.0",
 -        "pear/crypt_gpg": "~1.7.0",
 +        "pear/crypt_gpg": "~1.6.3",
-         "pear/mail_mime": "~1.10.11",
-         "pear/net_sieve": "~1.4.7",
+         "pear/mail_mime": "^1.10.11",
+         "pear/net_sieve": "^1.4.7",
          "pear/net_smtp": "~1.12.0",

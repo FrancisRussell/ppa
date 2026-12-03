@@ -1,0 +1,27 @@
+Subject: Drop symfony/polyfill-php84 dependency
+
+Upstream's composer.json now also requires symfony/polyfill-php84,
+which (like symfony/polyfill-php85, dropped by
+backport-php85-array-first-last.patch) is not packaged in Debian.
+
+Unlike polyfill-php85 this needs no code backport. Upstream needs it for
+PHP 8.4 APIs, chiefly the Pdo\Mysql class used by
+program/lib/Roundcube/db/mysql.php. Trixie's PHP is already 8.4 and
+provides that class natively whenever pdo_mysql is loaded, which
+roundcube-mysql's php-mysql dependency ensures. Dropping the
+composer.json dependency declaration is enough.
+
+Forwarded: not-needed
+---
+Index: rc-build/composer.json
+===================================================================
+--- rc-build.orig/composer.json
++++ rc-build/composer.json
+@@ -17,7 +17,6 @@
+         "pear/pear-core-minimal": "~1.10.15",
+         "roundcube/plugin-installer": "~0.3.5",
+         "roundcube/rtf-html-php": "^2.1",
+-        "symfony/polyfill-php84": "^1.33.0",
+         "symfony/polyfill-php85": "^1.33.0"
+     },
+     "require-dev": {
