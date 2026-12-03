@@ -12,7 +12,9 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Only cancel superseded PR runs: a run on main may be part-way through
+  # publishing to gh-pages.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   compile-readme:
