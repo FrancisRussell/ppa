@@ -66,6 +66,7 @@ runs:
       shell: bash
       env:
         APT_SIGNING_KEY: ${{ inputs.apt_signing_key }}
+        VERSION: ${{ inputs.version }}
         INPUTS_KEY_HASH: ${{ inputs.inputs_key_hash }}
         INPUTS_KEY: ${{ inputs.inputs_key }}
         INPUTS_META: ${{ inputs.inputs_meta }}
@@ -77,7 +78,7 @@ runs:
 
         POOL_DIR="pool/${{ inputs.codename }}/main/${{ inputs.pool_subdir }}"
         BUILD_RECORD="builds/${{ inputs.codename }}/${{ inputs.package }}/${{ inputs.arch }}/${INPUTS_KEY_HASH}.json"
-        COMMIT_MSG="${{ inputs.package }}: package ${{ inputs.version }}"
+        COMMIT_MSG="${{ inputs.package }}: package $VERSION"
         RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
         stage() {
@@ -94,7 +95,7 @@ runs:
             for record in "$BUILD_DIR"/*.json; do
               [ -f "$record" ] || continue
               RECORD_VERSION=$(jq -r '.output.meta.upstream_version' "$record")
-              if [ "$RECORD_VERSION" = "${{ inputs.version }}" ]; then
+              if [ "$RECORD_VERSION" = "$VERSION" ]; then
                 rm -f "$record"
               fi
             done
@@ -120,7 +121,7 @@ runs:
             --arg built_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --argjson files "$FILES" \
             --arg run_url "$RUN_URL" \
-            --arg upstream_version "${{ inputs.version }}" \
+            --arg upstream_version "$VERSION" \
             --arg package_version "$PACKAGE_VERSION" \
             "$JQ_EXPR" \
             > "$BUILD_RECORD"
@@ -141,12 +142,12 @@ runs:
           exit 0
         fi
 
-        # Retry up to 3 times: if a push fails a concurrent publish job has
-        # pushed since we cloned. Fetch, reset to the new remote state, and
-        # re-stage so the next amend includes both jobs' packages and fully
-        # regenerated APT metadata before retrying. The GHPAGES_EXISTS=false
-        # path also needs retries in case a concurrent job created gh-pages
-        # between our clone and push.
+        # Retry up to 3 times: if a push fails another writer (e.g. the README
+        # workflow) has pushed since we cloned. Fetch, reset to the new remote
+        # state, and re-stage so the next amend includes both writers' changes
+        # and fully regenerated APT metadata before retrying. The
+        # GHPAGES_EXISTS=false path also needs retries in case another writer
+        # created gh-pages between our clone and push.
         for attempt in 1 2 3; do
           if [ "$GHPAGES_EXISTS" = "true" ]; then
             git commit --amend -m "$COMMIT_MSG"

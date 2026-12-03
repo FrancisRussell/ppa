@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Opens or closes a GitHub issue tracking a build failure for a given
-# package/codename/arch combination. Called from the manage-issues CI job.
+# Opens or closes a GitHub issue tracking a build or publish failure for a
+# given package/codename/arch combination. Called from the manage-issues CI
+# job.
 # Usage: manage-build-issue.sh <status> <package> <codename> <arch>
 set -euo pipefail
 
@@ -14,7 +15,7 @@ if [ "$STATUS" != "success" ] && [ "$STATUS" != "failure" ]; then
   exit 0
 fi
 
-TITLE="Build failure: ${PACKAGE} (${ARCH}/${CODENAME})"
+TITLE="Build or publish failure: ${PACKAGE} (${ARCH}/${CODENAME})"
 LABEL="build-failure"
 RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
@@ -31,7 +32,7 @@ if [ "$STATUS" = "failure" ]; then
     gh issue create \
       --title "$TITLE" \
       --label "$LABEL" \
-      --body "The **${PACKAGE}** build for \`${ARCH}/${CODENAME}\` failed.
+      --body "Building or publishing **${PACKAGE}** for \`${ARCH}/${CODENAME}\` failed.
 
 [View workflow run](${RUN_URL})"
     echo "Opened issue: ${TITLE}"
@@ -41,7 +42,7 @@ if [ "$STATUS" = "failure" ]; then
 else
   if [ -n "$ISSUE_NUMBER" ]; then
     gh issue comment "$ISSUE_NUMBER" \
-      --body "Build succeeded — closing. [View run](${RUN_URL})"
+      --body "Build and publish succeeded — closing. [View run](${RUN_URL})"
     gh issue close "$ISSUE_NUMBER"
     echo "Closed issue #${ISSUE_NUMBER}: ${TITLE}"
   fi

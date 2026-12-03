@@ -25,10 +25,15 @@ concurrency:
   # publishing to gh-pages.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Jobs get no token permissions unless they state them.
+permissions: {}
+
 jobs:
   generate-matrix:
     name: Generate build matrix
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       ghpages_sha: ${{ steps.matrix.outputs.ghpages_sha }}
@@ -72,8 +77,11 @@ jobs:
     defaults:
       run:
         shell: bash
+    # This job runs upstream build code, which can take root in the build
+    # container. It gets no write access and no signing key; the publish job
+    # holds both.
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Install bootstrap deps
         env:
@@ -224,10 +232,7 @@ jobs:
         run: |
           VERSION=$(packages/${{ matrix.package }}/recipe/get-version.sh src/${{ matrix.package }})
           VERSION="${VERSION#v}"
-          if ! echo "$VERSION" | grep -qE '^[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.]+)?(\+[0-9A-Za-z.]+)?$'; then
-            echo "Invalid Debian upstream version: $VERSION" >&2
-            exit 1
-          fi
+          scripts/check-upstream-version.sh "$VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Chown build user home
@@ -302,21 +307,21 @@ jobs:
           path: /home/builduser/.cache/sccache
           key: ${{ matrix.package }}-sccache-${{ matrix.codename }}-${{ matrix.inputs_key_hash }}-${{ github.run_id }}
 
-      - name: Publish to PPA
-        uses: ./.github/actions/publish-ppa
+      - name: Stage packages for publishing
+        run: |
+          mkdir /tmp/publish
+          mv /tmp/pkg /tmp/publish/pkg
+          echo "${{ steps.version.outputs.version }}" > /tmp/publish/version
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
         with:
-          version: ${{ steps.version.outputs.version }}
-          package: ${{ matrix.package }}
-          deb_dir: /tmp/pkg
-          pool_subdir: ${{ matrix.pool_subdir }}
-          codename: ${{ matrix.codename }}
-          arch: ${{ matrix.arch }}
-          apt_signing_key: ${{ secrets.APT_SIGNING_KEY }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          inputs_key_hash: ${{ matrix.inputs_key_hash }}
-          inputs_key: ${{ toJSON(matrix.inputs_key) }}
-          inputs_meta: ${{ toJSON(matrix.inputs_meta) }}
-          dry_run: ${{ github.ref != 'refs/heads/main' }}
+          name: packages-${{ matrix.package }}-${{ matrix.arch }}-${{ matrix.codename }}
+          path: /tmp/publish
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+          compression-level: 0
 
       - name: Record build status
         if: always() && github.ref == 'refs/heads/main'
@@ -330,9 +335,85 @@ jobs:
           path: /tmp/build-status.txt
           overwrite: true
 
+  publish:
+    name: Publish ${{ matrix.name }}
+    needs: [generate-matrix, build]
+    # Runs for every entry, even if some builds failed. An entry whose build
+    # failed has no packages to download, so its publish job fails too.
+    if: >-
+      !cancelled() && needs.generate-matrix.result == 'success' &&
+      needs.generate-matrix.outputs.matrix != '[]'
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+    strategy:
+      fail-fast: false
+      # Publishing one entry at a time avoids gh-pages push races between
+      # these jobs, which would otherwise all start once the last build ends.
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJson(needs.generate-matrix.outputs.matrix) }}
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: write
+    steps:
+      - name: Install bootstrap deps
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates dctrl-tools
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          name: packages-${{ matrix.package }}-${{ matrix.arch }}-${{ matrix.codename }}
+          path: /tmp/publish
+
+      - name: Check packages
+        id: check
+        run: |
+          VERSION=$(cat /tmp/publish/version)
+          scripts/check-upstream-version.sh "$VERSION"
+          scripts/check-publish-artifacts.sh ${{ matrix.package }} /tmp/publish/pkg
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to PPA
+        uses: ./.github/actions/publish-ppa
+        with:
+          version: ${{ steps.check.outputs.version }}
+          package: ${{ matrix.package }}
+          deb_dir: /tmp/publish/pkg
+          pool_subdir: ${{ matrix.pool_subdir }}
+          codename: ${{ matrix.codename }}
+          arch: ${{ matrix.arch }}
+          apt_signing_key: ${{ secrets.APT_SIGNING_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          inputs_key_hash: ${{ matrix.inputs_key_hash }}
+          inputs_key: ${{ toJSON(matrix.inputs_key) }}
+          inputs_meta: ${{ toJSON(matrix.inputs_meta) }}
+          dry_run: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Record publish status
+        if: always() && github.ref == 'refs/heads/main'
+        run: echo "${{ job.status }}" > /tmp/publish-status.txt
+
+      - name: Upload publish status
+        if: always() && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: publish-status-${{ matrix.package }}-${{ matrix.arch }}-${{ matrix.codename }}
+          path: /tmp/publish-status.txt
+          overwrite: true
+
   manage-issues:
     name: Manage issue for ${{ matrix.name }}
-    needs: [generate-matrix, build]
+    needs: [generate-matrix, publish]
     if: always() && github.ref == 'refs/heads/main' && needs.generate-matrix.outputs.matrix != '[]'
     runs-on: ubuntu-latest
     strategy:
@@ -353,29 +434,44 @@ jobs:
           name: build-status-${{ matrix.package }}-${{ matrix.arch }}-${{ matrix.codename }}
           path: /tmp/build-status/
 
+      - name: Download publish status
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: publish-status-${{ matrix.package }}-${{ matrix.arch }}-${{ matrix.codename }}
+          path: /tmp/publish-status/
+
       - name: Manage build issue
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           STATUS=$(cat /tmp/build-status/build-status.txt 2>/dev/null || echo "unknown")
+          if [ "$STATUS" = "success" ]; then
+            STATUS=$(cat /tmp/publish-status/publish-status.txt 2>/dev/null || echo "unknown")
+          fi
           scripts/manage-build-issue.sh "$STATUS" \
             ${{ matrix.package }} ${{ matrix.codename }} ${{ matrix.arch }}
 
   all-builds-passed:
     name: All builds passed
-    needs: [generate-matrix, build]
+    needs: [generate-matrix, build, publish]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Check all builds passed
         run: |
           [ "${{ needs.generate-matrix.result }}" = "success" ] && \
-          [ "${{ needs.build.result }}" != "failure" ]
+          [ "${{ needs.build.result }}" != "failure" ] && \
+          [ "${{ needs.publish.result }}" != "failure" ]
 
   deploy-pages:
     name: Deploy to GitHub Pages
-    needs: [generate-matrix, build]
-    if: github.ref == 'refs/heads/main' && (needs.build.result == 'success' || needs.build.result == 'failure')
+    needs: [generate-matrix, publish]
+    # !cancelled() overrides the implicit success() check, so a run where
+    # only some entries published still deploys them.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.publish.result == 'success' || needs.publish.result == 'failure')
     runs-on: ubuntu-latest
     environment: github-pages
     permissions:
